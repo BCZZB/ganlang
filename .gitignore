@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+*.php
+.DS_Store
+gan.config.json
+gan.maps.json
+*.egg-info/
+.idea/
+.vscode/
