@@ -421,6 +421,26 @@ def dirname():
     return _os.path.dirname(_os.path.abspath(__file__))
 
 
+# --- Python 特性辅助 ---
+def thread_start(fn, *args, **kwargs):
+    """启动线程：new_thread(func, arg) -> Thread（已 start）"""
+    import threading as _t
+    th = _t.Thread(target=fn, args=args, kwargs=kwargs)
+    th.start()
+    return th
+
+
+def thread_join(th, timeout=None):
+    """等待线程结束"""
+    th.join(timeout)
+    return None
+
+
+def assert_true(cond, msg=""):
+    assert cond, msg
+    return None
+
+
 # 超全局变量模拟：优先读命令行 --key=value / key=value，其次读环境变量
 def _parse_cli_args():
     params = {}
@@ -591,6 +611,7 @@ class GanToPythonCompiler:
         i, n = 0, len(source)
         buf: List[str] = []
         depth = 0  # 括号/花括号嵌套深度，>0 时换行不断句
+        fstr_pending = False  # 上一个 token 是「插值」标记，下一个字符串加 f 前缀
 
         def flush_line():
             if buf:
@@ -637,6 +658,10 @@ class GanToPythonCompiler:
             # 字符串（含中文引号），内容原样保留并统一为 Python 可识别引号
             if c in STRING_QUOTES:
                 text, j = self._scan_string(source, i)
+                if fstr_pending:
+                    # 插值「...」 -> f"..." ：f-string 内去掉变量前的 $（{$名} -> {名}）
+                    text = "f" + re.sub(r"\{[＄$]", "{", text)
+                    fstr_pending = False
                 buf.append(text)
                 self.stats["string"] += 1
                 i = j
@@ -660,7 +685,11 @@ class GanToPythonCompiler:
                     j += 1
                 token = source[i:j]
                 mapped = self._map_identifier(token)
-                buf.append(mapped)
+                if mapped == "__FSTRING__":
+                    # 不输出，仅给下一个字符串打 f 前缀标记
+                    fstr_pending = True
+                else:
+                    buf.append(mapped)
                 i = j
                 continue
 
@@ -864,9 +893,21 @@ class GanToPythonCompiler:
             # 处理 Python 特有：空条件
             return f"{kw} {cond}:" if cond else f"{kw} True:"
 
+        # 控制流无括号简写：if cond / while cond / elif cond
+        m = re.match(r"^(if|elif|while)\s+(.+)$", line, re.S)
+        if m:
+            kw, cond = m.group(1), self._rewrite_expr(m.group(2).strip())
+            return f"{kw} {cond}:"
+
         # else
         if re.match(r"^else\s*$", line):
             return "else:"
+
+        # with 上下文管理：with (expr as x) -> with expr as x:
+        m = re.match(r"^with\s*\((.*)\)\s*$", line, re.S)
+        if m:
+            inner = self._rewrite_expr(m.group(1))
+            return f"with {inner}:"
 
         # for 三段式：for (init; cond; inc)
         m = re.match(r"^for\s*\((.*);\s*(.*);\s*(.*)\)\s*$", line, re.S)
@@ -892,17 +933,26 @@ class GanToPythonCompiler:
         if m:
             return f"for {m.group(1)} in {m.group(2)}:"
 
-        # def function: def name(params)  /  PHP function -> def
-        m = re.match(r"^def\s+([\w\u4e00-\u9fff]+)\s*\((.*?)\)\s*$", line)
+        # async def：async def name(params)
+        m = re.match(r"^async\s+def\s+([\w\u4e00-\u9fff]+)\s*\((.*?)\)\s*(?:__RETANN__\s*(.+?))?\s*$", line)
         if m:
-            name, params = m.group(1), m.group(2)
+            name, params, ret = m.group(1), m.group(2), m.group(3)
+            params = self._rewrite_params(params)
+            suffix = f" -> {self._rewrite_expr(ret)}" if ret else ""
+            return f"async def {name}({params}){suffix}:"
+
+        # def function: def name(params)  /  PHP function -> def
+        m = re.match(r"^def\s+([\w\u4e00-\u9fff]+)\s*\((.*?)\)\s*(?:__RETANN__\s*(.+?))?\s*$", line)
+        if m:
+            name, params, ret = m.group(1), m.group(2), m.group(3)
             is_method = name == "__construct" or indent > 0
             name = "__init__" if name == "__construct" else name
             params = self._rewrite_params(params)
-            existing = [p.strip().split("=")[0].strip() for p in params.split(",") if p.strip()]
+            existing = [p.strip().split("=")[0].strip().split(":")[0].strip() for p in params.split(",") if p.strip()]
             if is_method and "self" not in existing:
                 params = "self, " + params if params else "self"
-            return f"def {name}({params}):"
+            suffix = f" -> {self._rewrite_expr(ret)}" if ret else ""
+            return f"def {name}({params}){suffix}:"
 
         # class
         m = re.match(r"^class\s+([\w\u4e00-\u9fff]+)\s*$", line)
@@ -1037,6 +1087,11 @@ class GanToPythonCompiler:
         # 数组构造 array(...) -> [...] 或 {...}
         s = self._rewrite_array(s)
 
+        # lambda 箭头语法：lambda (a, b) : expr -> lambda a, b: expr
+        s = re.sub(r"lambda\s*\((.*?)\)\s*:\s*",
+                   lambda m: "lambda " + self._rewrite_params(m.group(1)) + ": ",
+                   s, flags=re.S)
+
         # 匿名函数 def (params) { return expr; } / function (...) -> lambda
         s = re.sub(r"(?:function|def)\s*\((.*?)\)\s*\{\s*return\s+(.*?);?\s*\}",
                    lambda m: f"(lambda {self._rewrite_params(m.group(1))}: {self._rewrite_expr(m.group(2))})",
@@ -1048,8 +1103,8 @@ class GanToPythonCompiler:
         # -> 和 ?-> 转 .
         s = s.replace("?->", ".").replace("->", ".")
 
-        # :: 转 .
-        s = s.replace("::", ".")
+        # :: 转 .（但方括号内的 [start:stop:step] 切片要保留 ::）
+        s = self._rewrite_scope_resolution(s)
 
         # && || ! 已经是 Python 兼容的部分；! 需转 not（非 !=）
         s = re.sub(r"!(?!=)", "not ", s)
@@ -1107,6 +1162,31 @@ class GanToPythonCompiler:
             else:
                 args.append(f"str({p})")
         return "cat(" + ", ".join(args) + ")"
+
+    def _rewrite_scope_resolution(self, s: str) -> str:
+        """PHP 静态访问 :: -> Python .，但方括号内的切片 [a::b] 保留 :: """
+        if "::" not in s:
+            return s
+        out = []
+        i, n, sq = 0, len(s), 0
+        while i < n:
+            ch = s[i]
+            if ch == "[":
+                sq += 1
+                out.append(ch); i += 1; continue
+            if ch == "]":
+                sq = max(0, sq - 1)
+                out.append(ch); i += 1; continue
+            if s.startswith("::", i):
+                if sq > 0:
+                    out.append("::")          # 切片，保留
+                else:
+                    out.append(".")           # 静态访问
+                i += 2
+                continue
+            out.append(ch)
+            i += 1
+        return "".join(out)
 
     def _rewrite_array(self, s: str) -> str:
         """把 array(...) 转成 Python list 或 dict（循环处理嵌套，最内层优先）"""

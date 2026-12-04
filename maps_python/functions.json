@@ -252,6 +252,59 @@
     "target": "list",
     "needs": ""
   },
+  "_grp_py_专有函数": "",
+  "整数序列": {
+    "target": "range",
+    "needs": ""
+  },
+  "下一": {
+    "target": "next",
+    "needs": ""
+  },
+  "枚举": {
+    "target": "enumerate",
+    "needs": ""
+  },
+  "配对": {
+    "target": "zip",
+    "needs": ""
+  },
+  "切片对象": {
+    "target": "slice",
+    "needs": ""
+  },
+  "全部": {
+    "target": "all",
+    "needs": ""
+  },
+  "任一": {
+    "target": "any",
+    "needs": ""
+  },
+  "映射": {
+    "target": "map",
+    "needs": ""
+  },
+  "过滤": {
+    "target": "filter",
+    "needs": ""
+  },
+  "打开文件": {
+    "target": "open",
+    "needs": ""
+  },
+  "新建线程": {
+    "target": "thread_start",
+    "needs": "_gan"
+  },
+  "等待线程": {
+    "target": "thread_join",
+    "needs": "_gan"
+  },
+  "断言为真": {
+    "target": "assert_true",
+    "needs": "_gan"
+  },
   "数组填充": {
     "target": "array_fill",
     "needs": "_gan"
