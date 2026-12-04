@@ -1,0 +1,355 @@
+{
+  "_comment": "甘语内置/魔幻函数 -> Python 等价写法。target 为生成的 Python 片段，needs 为需要注入的 import。",
+  "_group_输出": "",
+  "输出详情": {
+    "target": "print",
+    "needs": ""
+  },
+  "打印数组": {
+    "target": "print",
+    "needs": ""
+  },
+  "格式化输出": {
+    "target": "print",
+    "needs": ""
+  },
+  "_group_计数与数学": "",
+  "计数": {
+    "target": "len",
+    "needs": ""
+  },
+  "数组长度": {
+    "target": "len",
+    "needs": ""
+  },
+  "字符串长度": {
+    "target": "len",
+    "needs": ""
+  },
+  "多字节字符串长度": {
+    "target": "len",
+    "needs": ""
+  },
+  "绝对值": {
+    "target": "abs",
+    "needs": ""
+  },
+  "最大值": {
+    "target": "max",
+    "needs": ""
+  },
+  "最小值": {
+    "target": "min",
+    "needs": ""
+  },
+  "四舍五入": {
+    "target": "round",
+    "needs": ""
+  },
+  "向上取整": {
+    "target": "math.ceil",
+    "needs": "math"
+  },
+  "向下取整": {
+    "target": "math.floor",
+    "needs": "math"
+  },
+  "平方根": {
+    "target": "math.sqrt",
+    "needs": "math"
+  },
+  "幂": {
+    "target": "pow",
+    "needs": ""
+  },
+  "求和": {
+    "target": "sum",
+    "needs": ""
+  },
+  "数组求和": {
+    "target": "sum",
+    "needs": ""
+  },
+  "排序": {
+    "target": "sorted",
+    "needs": ""
+  },
+  "倒序": {
+    "target": "sorted",
+    "needs": ""
+  },
+  "随机数": {
+    "target": "random.randint",
+    "needs": "random"
+  },
+  "圆周率": {
+    "target": "math.pi",
+    "needs": "math"
+  },
+  "正弦": {
+    "target": "math.sin",
+    "needs": "math"
+  },
+  "余弦": {
+    "target": "math.cos",
+    "needs": "math"
+  },
+  "正切": {
+    "target": "math.tan",
+    "needs": "math"
+  },
+  "整数除法": {
+    "target": "intdiv",
+    "needs": "_gan"
+  },
+  "_group_字符串": "",
+  "子字符串": {
+    "target": "substr",
+    "needs": "_gan"
+  },
+  "转小写": {
+    "target": "lower",
+    "needs": "_gan"
+  },
+  "转大写": {
+    "target": "upper",
+    "needs": "_gan"
+  },
+  "去除空白": {
+    "target": "trim",
+    "needs": "_gan"
+  },
+  "左去除空白": {
+    "target": "ltrim",
+    "needs": "_gan"
+  },
+  "右去除空白": {
+    "target": "rtrim",
+    "needs": "_gan"
+  },
+  "字符串替换": {
+    "target": "str_replace",
+    "needs": "_gan"
+  },
+  "查找位置": {
+    "target": "strpos",
+    "needs": "_gan"
+  },
+  "包含字符串": {
+    "target": "str_contains",
+    "needs": "_gan"
+  },
+  "开头是": {
+    "target": "starts_with",
+    "needs": "_gan"
+  },
+  "结尾是": {
+    "target": "ends_with",
+    "needs": "_gan"
+  },
+  "分割字符串": {
+    "target": "explode",
+    "needs": "_gan"
+  },
+  "拼接字符串": {
+    "target": "implode",
+    "needs": "_gan"
+  },
+  "反转字符串": {
+    "target": "strrev",
+    "needs": "_gan"
+  },
+  "重复字符串": {
+    "target": "str_repeat",
+    "needs": "_gan"
+  },
+  "字符串填充": {
+    "target": "str_pad",
+    "needs": "_gan"
+  },
+  "比较字符串": {
+    "target": "strcmp",
+    "needs": "_gan"
+  },
+  "MD5": {
+    "target": "md5",
+    "needs": "_gan"
+  },
+  "格式化字符串": {
+    "target": "sprintf",
+    "needs": "_gan"
+  },
+  "_group_数组": "",
+  "数组压入": {
+    "target": "array_push",
+    "needs": "_gan"
+  },
+  "数组弹出": {
+    "target": "array_pop",
+    "needs": "_gan"
+  },
+  "数组头入": {
+    "target": "array_unshift",
+    "needs": "_gan"
+  },
+  "数组头出": {
+    "target": "array_shift",
+    "needs": "_gan"
+  },
+  "数组合并": {
+    "target": "array_merge",
+    "needs": "_gan"
+  },
+  "数组切片": {
+    "target": "array_slice",
+    "needs": "_gan"
+  },
+  "数组搜索": {
+    "target": "array_search",
+    "needs": "_gan"
+  },
+  "键存在": {
+    "target": "array_key_exists",
+    "needs": "_gan"
+  },
+  "取所有键": {
+    "target": "array_keys",
+    "needs": "_gan"
+  },
+  "取所有值": {
+    "target": "array_values",
+    "needs": "_gan"
+  },
+  "数组反转": {
+    "target": "array_reverse",
+    "needs": "_gan"
+  },
+  "在数组中": {
+    "target": "in_array",
+    "needs": "_gan"
+  },
+  "数组去重": {
+    "target": "array_unique",
+    "needs": "_gan"
+  },
+  "数组映射": {
+    "target": "array_map",
+    "needs": "_gan"
+  },
+  "数组过滤": {
+    "target": "array_filter",
+    "needs": "_gan"
+  },
+  "数组归约": {
+    "target": "array_reduce",
+    "needs": "_gan"
+  },
+  "数组求积": {
+    "target": "array_product",
+    "needs": "_gan"
+  },
+  "范围": {
+    "target": "list",
+    "needs": ""
+  },
+  "数组填充": {
+    "target": "array_fill",
+    "needs": "_gan"
+  },
+  "_group_JSON与正则": "",
+  "JSON编码": {
+    "target": "json_encode",
+    "needs": "_gan"
+  },
+  "JSON解码": {
+    "target": "json_decode",
+    "needs": "_gan"
+  },
+  "正则匹配": {
+    "target": "preg_match",
+    "needs": "_gan"
+  },
+  "正则替换": {
+    "target": "preg_replace",
+    "needs": "_gan"
+  },
+  "正则分割": {
+    "target": "preg_split",
+    "needs": "_gan"
+  },
+  "_group_日期时间": "",
+  "时间戳": {
+    "target": "time",
+    "needs": "_gan"
+  },
+  "日期格式": {
+    "target": "date",
+    "needs": "_gan"
+  },
+  "字符串转时间戳": {
+    "target": "strtotime",
+    "needs": "_gan"
+  },
+  "_group_类型转换": "",
+  "转整数": {
+    "target": "int",
+    "needs": ""
+  },
+  "转浮点": {
+    "target": "float",
+    "needs": ""
+  },
+  "转字符串": {
+    "target": "str",
+    "needs": ""
+  },
+  "是数字": {
+    "target": "is_numeric",
+    "needs": "_gan"
+  },
+  "获取类型": {
+    "target": "gettype",
+    "needs": "_gan"
+  },
+  "是数组": {
+    "target": "is_array",
+    "needs": "_gan"
+  },
+  "是字符串": {
+    "target": "is_string",
+    "needs": "_gan"
+  },
+  "是整数": {
+    "target": "is_int",
+    "needs": "_gan"
+  },
+  "是空": {
+    "target": "is_null",
+    "needs": "_gan"
+  },
+  "_group_魔幻常量": "",
+  "__LINE__": {
+    "target": "line()",
+    "needs": "_gan"
+  },
+  "＿＿行号＿＿": {
+    "target": "line()",
+    "needs": "_gan"
+  },
+  "＿＿函数＿＿": {
+    "target": "funcname()",
+    "needs": "_gan"
+  },
+  "＿＿类＿＿": {
+    "target": "classname()",
+    "needs": "_gan"
+  },
+  "＿＿文件＿＿": {
+    "target": "__file__",
+    "needs": ""
+  },
+  "＿＿目录＿＿": {
+    "target": "dirname()",
+    "needs": "_gan"
+  }
+}

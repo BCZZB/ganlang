@@ -11,7 +11,8 @@
 - **全中文**：关键字、内置函数、超全局变量、魔幻常量、全角标点、中文引号，全部汉化
 - **零依赖**：翻译器只使用 Python 标准库，不需要安装任何第三方包
 - **低占用**：整个项目只有几个文本文件和一个 Python 模块，无图形界面，方便套壳
-- **两种用法**：`build` 只翻译成 PHP 不运行；`run` 翻译完直接运行
+- **双目标运行**：同一份甘语代码既能翻译成 PHP，也能翻译成**可直接运行的 Python**
+- **两种用法**：`build` 只翻译不运行；`run` 翻译完直接运行（默认 PHP，加 `--python` 用 Python）
 - **可扩展**：所有映射都来自 JSON 配置文件，可导出、可修改、可增量覆盖
 - **原生兼容**：PHP 本身允许中文函数名/类名/变量名，所以自定义中文标识符无需翻译即可运行
 - **可反译**：`reverse` 把已有 PHP 项目批量转回甘语，改完再 `build` 回 PHP 运行
@@ -26,19 +27,25 @@ ganlang/
 ├── gan.py                 # 命令行工具实现
 ├── gan_compiler.py        # 正向翻译引擎：甘语 -> PHP
 ├── php2gan.py             # 反向翻译引擎：PHP -> 甘语
-├── maps/                  # 内置映射表（JSON）
+├── gan2py.py              # 翻译引擎：甘语 -> Python（可运行）
+├── maps/                  # PHP 映射表（JSON）
 │   ├── keywords.json      # 关键字、字面量、文字运算符
 │   ├── functions.json     # PHP 内置函数
 │   ├── superglobals.json  # 超全局变量
 │   ├── constants.json     # 魔幻常量
 │   └── symbols.json       # 全角符号 / 中文标点
+├── maps_python/           # Python 映射表（JSON）
+│   ├── keywords.json      # 甘语关键字 -> Python
+│   ├── functions.json     # 内置函数 -> Python 等价写法
+│   └── symbols.json       # 全角符号 / 拼接标记
 ├── examples/              # 全中文示例程序
 │   ├── 01_你好.gan
 │   ├── 02_变量与运算.gan
 │   ├── 03_条件与循环.gan
 │   ├── 04_函数与类.gan
 │   ├── 05_内置函数.gan
-│   └── 06_综合演示.gan
+│   ├── 06_综合演示.gan
+│   └── 07_反译示例.gan
 ├── README.md              # 本文件
 └── 甘语语法手册.md          # 完整对照表
 ```
@@ -47,14 +54,14 @@ ganlang/
 
 ## 快速开始
 
-翻译器需要 Python 3；`run` 模式额外需要 PHP CLI（`apt install php-cli` 或对应平台安装方式）。
+翻译器需要 Python 3；转 PHP 并运行时额外需要 PHP CLI（`apt install php-cli`）。转 Python 只需 Python 3，无需 PHP。
 
 ```bash
 # 1）只翻译，生成同名的 .php 文件（不运行）
 python3 gan.py build 你好.gan
 ./gan build examples/01_你好.gan
 
-# 2）翻译并直接运行
+# 2）翻译并直接运行（PHP）
 ./gan run examples/01_你好.gan
 
 # 3）指定输出路径
@@ -63,7 +70,15 @@ python3 gan.py build 你好.gan
 # 4）运行后保留生成的 .php（默认会删除）
 ./gan run examples/01_你好.gan --keep
 
-# 5）把已有的 PHP 项目转成甘语（单文件或整个目录）
+# 5）翻译成可直接运行的 Python，并运行
+./gan build-py examples/01_你好.gan
+./gan run-py   examples/01_你好.gan
+
+# 6）build/run 加 --python 参数等价 build-py/run-py
+./gan build examples/01_你好.gan --python
+./gan run   examples/01_你好.gan --python
+
+# 7）把已有的 PHP 项目转成甘语（单文件或整个目录）
 ./gan reverse 旧项目/
 ./gan reverse 单个文件.php -o 甘语文件.gan
 ```
@@ -82,10 +97,14 @@ python3 gan.py build 你好.gan
 | 命令 | 作用 |
 | --- | --- |
 | `gan build <文件.gan>` | 只翻译为 PHP，默认输出同名 `.php` |
-| `gan build <文件.gan> -o <输出.php>` | 指定输出文件 |
-| `gan run <文件.gan>` | 翻译并调用 PHP 运行，运行后清理临时 `.php` |
-| `gan run <文件.gan> --keep` | 运行后保留生成的 `.php` |
-| `gan run <文件.gan> --tmp` | 用系统临时目录运行 |
+| `gan build <文件.gan> --python` | 翻译成可运行的 Python（等价 `build-py`） |
+| `gan build-py <文件.gan>` | 翻译成可运行的 Python，输出同名 `.py` |
+| `gan run <文件.gan>` | 翻译并调用 PHP 运行，运行后清理临时文件 |
+| `gan run-py <文件.gan>` | 翻译并用 python3 运行 |
+| `gan run <文件.gan> --python` | 等价 `run-py` |
+| `-o <输出文件>` | 指定输出路径（`build` / `build-py` / `run-py`） |
+| `--keep` | 运行后保留生成的文件 |
+| `--tmp` | 用系统临时目录运行 |
 | `gan init` | 生成自定义映射配置模板 `gan.config.json` |
 | `gan export-config -o <文件.json>` | 导出当前全部生效映射，可作为完整底稿 |
 | `gan reverse <文件或目录>` | PHP → 甘语；传目录时递归批量转换并保持结构 |
@@ -96,6 +115,7 @@ python3 gan.py build 你好.gan
 - `-c / --config <配置.json>`：加载自定义映射
 - `-w / --warn`：对未识别的中文函数调用给出提示
 - `--php <路径>`：`run` 时手动指定 PHP 可执行文件
+- `--python-bin <路径>`：`run-py` 时手动指定 Python 可执行文件
 
 ---
 
@@ -150,6 +170,38 @@ PHP 原生支持中文标识符，所以自定义的函数名、类名、属性�
 函数 打招呼（＄名字） ｛ 返回 「你好，」．＄名字； ｝
 类 人 ｛ 公有 ＄姓名； ｝
 ```
+
+---
+
+## 翻译成 Python（可运行）
+
+甘语代码可以直接翻译成**无需 PHP、用 python3 就能跑**的 Python 程序。PHP 与 Python 语法差异较大，翻译器在词法替换之后还会做结构化重建：
+
+| 甘语 | 生成的 Python |
+| --- | --- |
+| `输出 「你好」；` | `print("你好")` |
+| `＄名字 ＝ 「张三」；` | `名字 = "张三"` |
+| `如果 （…） ｛ … ｝` | `if …:` + 缩进 |
+| `循环（＄ｉ＝０；＄ｉ＜３；＄ｉ＋＋）` | `for i in range(3):` |
+| `遍历（＄数组 作为 ＄值）` | `for 值 in 数组:` |
+| `遍历（＄数组 作为 ＄键＝＞＄值）` | `for 键, 值 in iter_items(数组):` |
+| `函数 名（＄参数）｛ … ｝` | `def 名(参数):` |
+| `类 人 ｛ … ｝` / `＄这个－＞姓名` | `class 人:` / `self.姓名` |
+| `数组（「键」＝＞值）` | `{"键": 值}` |
+| `「你」．＄名．「好」` | `cat("你", str(名), "好")` |
+| `真 / 假 / 空` | `True / False / None` |
+
+内置函数会被映射到 Python 等价写法：`计数→len`、`字符串长度→len`、`JSON编码→json_encode`（辅助库）、`随机数→random.randint` 等。生成的 `.py` 顶部会自动注入一个 `_gan` 风格的辅助函数库（纯标准库），把 PHP 风格函数映射为 Python 实现，因此产物是**单文件、开箱即跑**。
+
+超全局变量也做了模拟：`＄＿获取` / `＄＿提交` 会转成 `GET` / `POST`，从命令行的 `key=value` 参数读取。
+
+**已知语义差异**（Python 与 PHP 本身不同，非转换缺陷）：
+
+- `字符串长度` 在 Python 按字符计数（`"甘语真好玩"→5`），PHP `strlen` 按 UTF-8 字节计数（`→15`）
+- `__LINE__` / `＿＿行号＿＿` 返回的是生成文件中辅助库之后的行号，与原甘语行号不同
+- 极少数 PHP 独有语法（`goto`、`trait`、`match` 等）不保证转换
+
+建议转换后运行一遍回归测试确认行为符合预期。
 
 ---
 

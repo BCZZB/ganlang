@@ -6,6 +6,9 @@
 用法：
   gan build 你好.gan          # 只翻译，生成 你好.php
   gan run   你好.gan          # 翻译并交给 PHP 运行
+  gan build-py 你好.gan       # 只翻译，生成 你好.py（可运行）
+  gan run-py   你好.gan       # 翻译并用 python3 运行
+  gan build 你好.gan --python # 等价 build-py
   gan init                    # 生成自定义映射配置模板
   gan export-config           # 导出当前生效的全部映射
   gan maps                    # 查看映射统计
@@ -23,8 +26,9 @@ import tempfile
 
 from gan_compiler import GanCompiler, MAP_FILES
 from php2gan import PhpToGanCompiler, ReverseResult
+from gan2py import GanToPythonCompiler, PyResult
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 
 def _make_compiler(args: argparse.Namespace) -> GanCompiler:
@@ -35,9 +39,18 @@ def _make_compiler(args: argparse.Namespace) -> GanCompiler:
     return GanCompiler(warn_unknown=warn)
 
 
-def _default_output(input_path: str) -> str:
+def _default_output(input_path: str, target: str = "php") -> str:
     root, _ = os.path.splitext(input_path)
-    return root + ".php"
+    return root + (".py" if target == "python" else ".php")
+
+
+def _compile_to_py(args: argparse.Namespace):
+    """把甘语源文件编译为 Python 结果"""
+    compiler = GanToPythonCompiler()
+    result = compiler.compile_file(args.input)
+    for warning in result.warnings:
+        print(f"警告：{warning}", file=sys.stderr)
+    return result
 
 
 def _print_stats(stats: dict) -> None:
@@ -61,6 +74,10 @@ def cmd_build(args: argparse.Namespace) -> int:
         print(f"错误：找不到文件 {args.input}", file=sys.stderr)
         return 2
 
+    # --python 参数：复用 build-py 逻辑
+    if getattr(args, "python", False):
+        return cmd_build_py(args)
+
     compiler = _make_compiler(args)
     result = compiler.compile_file(args.input)
 
@@ -76,10 +93,29 @@ def cmd_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_build_py(args: argparse.Namespace) -> int:
+    if not os.path.isfile(args.input):
+        print(f"错误：找不到文件 {args.input}", file=sys.stderr)
+        return 2
+
+    result = _compile_to_py(args)
+    output = args.output or _default_output(args.input, "python")
+    with open(output, "w", encoding="utf-8") as f:
+        f.write(result.code)
+
+    print(f"编译成功（Python）：{args.input} -> {output}")
+    print(f"  运行方式：python3 {output}")
+    _print_stats(result.stats)
+    return 0
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     if not os.path.isfile(args.input):
         print(f"错误：找不到文件 {args.input}", file=sys.stderr)
         return 2
+
+    if getattr(args, "python", False):
+        return cmd_run_py(args)
 
     php = args.php or shutil.which("php")
     if not php:
@@ -106,6 +142,36 @@ def cmd_run(args: argparse.Namespace) -> int:
         return proc.returncode
     finally:
         if not args.keep:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+
+
+def cmd_run_py(args: argparse.Namespace) -> int:
+    if not os.path.isfile(args.input):
+        print(f"错误：找不到文件 {args.input}", file=sys.stderr)
+        return 2
+
+    python = args.python_bin or shutil.which("python3") or shutil.which("python")
+    if not python:
+        print("错误：未找到 python3，请安装 Python 3 或用 --python-bin 指定路径", file=sys.stderr)
+        return 3
+
+    result = _compile_to_py(args)
+
+    if getattr(args, "tmp", False):
+        fd, tmp_path = tempfile.mkstemp(suffix=".py", prefix="gan_", dir=os.path.dirname(os.path.abspath(args.input)))
+        os.close(fd)
+    else:
+        tmp_path = _default_output(args.input, "python")
+
+    try:
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            f.write(result.code)
+        print(f"运行（Python）：{tmp_path}")
+        proc = subprocess.run([python, tmp_path] + list(getattr(args, "argv", []) or []))
+        return proc.returncode
+    finally:
+        if not getattr(args, "keep", False):
             if os.path.exists(tmp_path):
                 os.remove(tmp_path)
 
@@ -221,8 +287,12 @@ def build_parser() -> argparse.ArgumentParser:
 示例：
   gan build 你好.gan               只翻译成 PHP
   gan build 你好.gan -o out.php    指定输出文件
-  gan run   你好.gan               翻译并运行
+  gan run   你好.gan               翻译并运行 PHP
   gan run   你好.gan --keep        运行后保留生成的 .php
+  gan build-py 你好.gan            翻译成可运行的 Python
+  gan run-py   你好.gan            翻译并用 python3 运行
+  gan build 你好.gan --python      等价 build-py
+  gan run   你好.gan --python      等价 run-py
   gan init                         生成自定义映射模板
   gan export-config -o my.maps.json 导出完整映射
   gan reverse 旧项目/                把整个 PHP 项目转成甘语
@@ -237,17 +307,35 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("-c", "--config", help="自定义映射配置 JSON")
         p.add_argument("-w", "--warn", action="store_true", help="对未识别的中文调用给出警告")
 
-    p_build = sub.add_parser("build", help="只翻译为 PHP，不运行")
+    p_build = sub.add_parser("build", help="只翻译，不运行（默认 PHP，--python 转 Python）")
     add_common(p_build)
-    p_build.add_argument("-o", "--output", help="输出 PHP 文件路径")
+    p_build.add_argument("-o", "--output", help="输出文件路径")
+    p_build.add_argument("--python", action="store_true", help="目标改为可运行的 Python")
     p_build.set_defaults(func=cmd_build)
 
-    p_run = sub.add_parser("run", help="翻译并交给 PHP 运行")
+    p_run = sub.add_parser("run", help="翻译并运行（默认 PHP，--python 用 python3）")
     add_common(p_run)
     p_run.add_argument("--php", help="PHP 可执行文件路径")
-    p_run.add_argument("--keep", action="store_true", help="保留生成的 .php 文件")
+    p_run.add_argument("--python", action="store_true", help="用 Python 运行")
+    p_run.add_argument("--python-bin", help="Python 可执行文件路径")
+    p_run.add_argument("--argv", nargs=argparse.REMAINDER, help="传给程序的参数")
+    p_run.add_argument("--keep", action="store_true", help="保留生成的文件")
     p_run.add_argument("--tmp", action="store_true", help="使用临时文件运行")
     p_run.set_defaults(func=cmd_run)
+
+    p_build_py = sub.add_parser("build-py", help="翻译成可运行的 Python，不运行")
+    p_build_py.add_argument("input", help="甘语源文件 (.gan)")
+    p_build_py.add_argument("-o", "--output", help="输出 .py 文件路径")
+    p_build_py.set_defaults(func=cmd_build_py, python=True)
+
+    p_run_py = sub.add_parser("run-py", help="翻译并用 python3 运行")
+    p_run_py.add_argument("input", help="甘语源文件 (.gan)")
+    p_run_py.add_argument("-o", "--output", help="输出 .py 文件路径")
+    p_run_py.add_argument("--python-bin", help="Python 可执行文件路径")
+    p_run_py.add_argument("--argv", nargs=argparse.REMAINDER, help="传给程序的参数")
+    p_run_py.add_argument("--keep", action="store_true", help="保留生成的 .py 文件")
+    p_run_py.add_argument("--tmp", action="store_true", help="使用临时文件运行")
+    p_run_py.set_defaults(func=cmd_run_py, python=True)
 
     p_init = sub.add_parser("init", help="生成自定义映射配置模板")
     p_init.add_argument("-o", "--output", help="配置文件路径（默认 gan.config.json）")
